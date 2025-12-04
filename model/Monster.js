@@ -40,7 +40,8 @@ class Monster extends GameObject {
       held: monsterType.held || false,
       sleeping: true,
       hadHastyTurn: false,
-      greedy: monsterType.greedy
+      greedy: monsterType.greedy,
+      actionDelay: 0
     })
     if (monsterType.carry > 0 && randomInt(100) < monsterType.carry) {
       const item = getItem(this.game)
@@ -104,6 +105,13 @@ class Monster extends GameObject {
     if (this.sleeping) {
       return
     }
+    // Action delay: monsters only act every 2-3 steps in real-time
+    if (this.actionDelay > 0) {
+      this.actionDelay--
+      return
+    }
+    this.actionDelay = randomInt(2, 3)
+    
     const to = this.getMoveDestination()
     if (!to) {
       console.log('huh?', to, this)

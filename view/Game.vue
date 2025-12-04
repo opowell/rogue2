@@ -221,6 +221,11 @@ export default {
     this.scores = this.scores.sort((a, b) => b.gold - a.gold)
     this.mounted = true
   },
+  beforeUnmount() {
+    if (this.game.gameRunning) {
+      this.game.stopGameLoop()
+    }
+  },
   methods: {
     setFontSize() {
       const PADDING = 1
@@ -238,6 +243,7 @@ export default {
       this.locationHeight = height
     },
     restart() {
+      this.game.stopGameLoop()
       this.screen = SCREENS.WELCOME
     },
     startGame(name) {
@@ -247,6 +253,7 @@ export default {
       this.screen = SCREENS.DUNGEON
       this.$nextTick(() => {
         this.$refs.screen.focus()
+        this.game.startGameLoop()
       })
     },
     dropPrompt() {
@@ -331,16 +338,10 @@ export default {
         this.showHelp = false
         return
       }
-      this.game.prepareTurn()
+      
       if (this.takingAction) {
         this.handleTakingActionKeyDown(event)
         return
-      }
-      if (this.game.messages.length > 1 && event.key !== ' ') {
-        return
-      }
-      if (this.game.messages.length === 1) {
-        this.game.clearCurrentMessage()
       }
       if (this.showInventory) {
         this.screen = SCREENS.DUNGEON
@@ -382,11 +383,14 @@ export default {
           this.quaffPrompt()
           break
         case ':':
-          this.game.goDownStairs()
+          this.game.queueInput('goDownStairs')
           break
         case ' ':
           event.preventDefault()
-          this.game.clearCurrentMessage()
+          break
+        case 'p':
+        case 'P':
+          this.game.togglePause()
           break
         case 'H':
           this.game.runLeft()
@@ -413,28 +417,28 @@ export default {
           this.game.runRight()
           break
         case 'h':
-          this.game.moveLeft()
+          this.game.queueInput('left')
           break
         case 'j':
-          this.game.moveDown()
+          this.game.queueInput('down')
           break
         case 'k':
-          this.game.moveUp()
+          this.game.queueInput('up')
           break
         case 'l':
-          this.game.moveRight()
+          this.game.queueInput('right')
           break
         case 'z':
-          this.game.moveUpLeft()
+          this.game.queueInput('upLeft')
           break
         case 'b':
-          this.game.moveDownLeft()
+          this.game.queueInput('downLeft')
           break
         case 'u':
-          this.game.moveUpRight()
+          this.game.queueInput('upRight')
           break
         case 'n':
-          this.game.moveDownRight()
+          this.game.queueInput('downRight')
           break
         case 'd':
           this.dropPrompt()
@@ -449,7 +453,7 @@ export default {
           this.wearingArmorPrompt()
           break
         case '.':
-          this.game.rest()
+          this.game.queueInput('rest')
           break
       }
     }

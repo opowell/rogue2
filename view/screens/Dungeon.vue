@@ -10,7 +10,7 @@
       </div>
     </div>
     <div class="column2">
-      <GameMessage :message="game.message" :show-more="game.messages.length > 1" :height="locationHeight" class="message" />
+      <GameMessageLog :messages="game.messages" :height="locationHeight" class="message" />
       <div v-if="showMap" class="map">
         <template v-if="showCoordinates">
           <GameCoordinate
@@ -46,7 +46,7 @@
 import InventoryComponent from '../components/Inventory.vue'
 import Coordinate from '../components/Coordinate.vue'
 import Location from '../components/Location.vue'
-import Message from '../components/Message.vue'
+import MessageLog from '../components/MessageLog.vue'
 
 const MIN_LEFT_PANEL_WIDTH = 20
 
@@ -54,7 +54,7 @@ export default {
   name: 'DungeonScreen',
   components: {
     GameLocation: Location,
-    GameMessage: Message,
+    GameMessageLog: MessageLog,
     GameCoordinate: Coordinate,
     InventoryComponent
   },

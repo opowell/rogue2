@@ -1,12 +1,28 @@
 export const DIRECTIONS = {
-  LEFT: {},
-  RIGHT: {},
-  UP: {},
-  DOWN: {},
-  UP_LEFT: {},
-  UP_RIGHT: {},
-  DOWN_RIGHT: {},
-  DOWN_LEFT: {}
+  LEFT: {
+    key: 'left'
+  },
+  RIGHT: {
+    key: 'right'
+  },
+  UP: {
+    key: 'up'
+  },
+  DOWN: {
+    key: 'down'
+  },
+  UP_LEFT: {
+    key: 'up-left'
+  },
+  UP_RIGHT: {
+    key: 'up-right'
+  },
+  DOWN_RIGHT: {
+    key: 'down-right'
+  },
+  DOWN_LEFT: {
+    key: 'down-left'
+  }
 }
 
 const match = (d1, d2) => {

@@ -24,10 +24,10 @@ const INVENTORY_ORDER = [
 
 const SEE_DURATION = spread(300)
 const STOMACH_SIZE = 2000
-const FOOD_TIME_EXACT = 1300
+const FOOD_TIME_EXACT = 2600 // Doubled from 1300
 const FOOD_TIME = spread(FOOD_TIME_EXACT)
-const HUNGRY_TIME = 150
-const STARVING_TIME = 850
+const HUNGRY_TIME = 300 // Doubled from 150
+const STARVING_TIME = 1700 // Doubled from 850
 const NUTRITION_STATUS = {
   FINE: {
     order: 0,
@@ -301,8 +301,15 @@ class Character extends GameObject {
     }
     this.resting = true
     this.tookDamageRecently = false
-    this.foodLeft--
-    this.foodLeftGuess--
+    
+    // Food digestion adjusted by game speed - slower at higher speeds
+    // Additional 0.5 multiplier to slow down digestion overall
+    const foodDigestionRate = (1 / Math.max(0.5, this.game.gameSpeed)) * 0.5
+    if (Math.random() < foodDigestionRate) {
+      this.foodLeft--
+      this.foodLeftGuess--
+    }
+    
     nextTick(() => {
       this.pickedUpItem = false
     })

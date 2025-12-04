@@ -54,7 +54,10 @@ class Game extends StatefulObject {
       wandererCount: 0,
       mostRecentMessage: null,
       potionFactory,
-      scrollFactory
+      scrollFactory,
+      gameRunning: false,
+      gameSpeed: 1, // 0.5 = slow, 1 = normal, 2 = fast
+      gamePaused: false,
     })
     this.player = new Character(this)
     this.createLocations()
@@ -67,6 +70,14 @@ class Game extends StatefulObject {
       return this.messages[0]
     })
     this.playerPickedUpItem = computed(() => this.player.pickedUpItem)
+    
+    // Real-time game loop
+    this.lastUpdateTime = 0
+    this.updateInterval = 150 // milliseconds between updates
+    this.inputQueue = []
+    this.gameLoopId = null
+    this.isRunning = false
+    this.runningDirection = null
     watch(() => this.player.counts.sleep, (newVal, oldVal) => {
       if (newVal < 1) {
         if (oldVal > 0) {
@@ -501,19 +512,32 @@ class Game extends StatefulObject {
   }
   runUp() {
     const location = this.player.location
-    if (!canMoveTo(this.locations[location.x][location.y-1])) return
+    if (!canMoveTo(this.locations[location.x][location.y-1])) {
+      return
+    }
+    this.isRunning = true
     this.runExcept(DIRECTIONS.DOWN)
   }
   runDown() {
     const location = this.player.location
-    if (location.y === this.height - 1) return
-    if (!canMoveTo(this.locations[location.x][location.y+1])) return
+    if (location.y === this.height - 1) {
+      return
+    }
+    if (!canMoveTo(this.locations[location.x][location.y+1])) {
+      return
+    }
+    this.isRunning = true
     this.runExcept(DIRECTIONS.UP)
   }
   runLeft() {
     const location = this.player.location
-    if (location.x === 0) return
-    if (!canMoveTo(this.locations[location.x-1][location.y])) return
+    if (location.x === 0) {
+      return
+    }
+    if (!canMoveTo(this.locations[location.x-1][location.y])) {
+      return
+    }
+    this.isRunning = true
     this.runExcept(DIRECTIONS.RIGHT)
   }
   runDownLeft() {
@@ -521,6 +545,7 @@ class Game extends StatefulObject {
     if (location.x === 0) return
     if (location.y === this.height - 1) return
     if (!canMoveTo(this.locations[location.x-1][location.y+1])) return
+    this.isRunning = true
     this.runExcept(DIRECTIONS.UP_RIGHT)
   }
   runDownRight() {
@@ -528,6 +553,7 @@ class Game extends StatefulObject {
     if (location.x === this.width - 1) return
     if (location.y === this.height - 1) return
     if (!canMoveTo(this.locations[location.x+1][location.y+1])) return
+    this.isRunning = true
     this.runExcept(DIRECTIONS.UP_LEFT)
   }
   runUpRight() {
@@ -535,6 +561,7 @@ class Game extends StatefulObject {
     if (location.x === 0) return
     if (location.y === this.height - 1) return
     if (!canMoveTo(this.locations[location.x+1][location.y-1])) return
+    this.isRunning = true
     this.runExcept(DIRECTIONS.DOWN_LEFT)
   }
   runUpLeft() {
@@ -542,12 +569,18 @@ class Game extends StatefulObject {
     if (location.x === 0) return
     if (location.y === 0) return
     if (!canMoveTo(this.locations[location.x-1][location.y-1])) return
+    this.isRunning = true
     this.runExcept(DIRECTIONS.DOWN_RIGHT)
   }
   runRight() {
     const location = this.player.location
-    if (location.x === this.width - 1) return
-    if (!canMoveTo(this.locations[location.x+1][location.y])) return
+    if (location.x === this.width - 1) {
+      return
+    }
+    if (!canMoveTo(this.locations[location.x+1][location.y])) {
+      return
+    }
+    this.isRunning = true
     this.runExcept(DIRECTIONS.LEFT)
   }
   runExcept(exceptDirection) {
@@ -555,7 +588,7 @@ class Game extends StatefulObject {
     const location = this.player.location
     const possibleLocations = []
     if (location.type === 'floor') {
-      if (exceptDirection !== DIRECTIONS.UP_LEFT) {
+      if (exceptDirection.key !== DIRECTIONS.UP_LEFT.key) {
         const nextLoc = this.locations[location.x - 1][location.y - 1]
         if (canMoveTo(nextLoc)) {
           possibleLocations.push({
@@ -564,7 +597,7 @@ class Game extends StatefulObject {
           })
         }
       }
-      if (exceptDirection !== DIRECTIONS.UP_RIGHT) {
+      if (exceptDirection.key !== DIRECTIONS.UP_RIGHT.key) {
         const nextLoc = this.locations[location.x + 1][location.y - 1]
         if (canMoveTo(nextLoc)) {
           possibleLocations.push({
@@ -573,7 +606,7 @@ class Game extends StatefulObject {
           })
         }
       }
-      if (exceptDirection !== DIRECTIONS.DOWN_RIGHT) {
+      if (exceptDirection.key !== DIRECTIONS.DOWN_RIGHT.key) {
         const nextLoc = this.locations[location.x + 1][location.y + 1]
         if (canMoveTo(nextLoc)) {
           possibleLocations.push({
@@ -582,7 +615,7 @@ class Game extends StatefulObject {
           })
         }
       }
-      if (exceptDirection !== DIRECTIONS.DOWN_LEFT) {
+      if (exceptDirection.key !== DIRECTIONS.DOWN_LEFT.key) {
         const nextLoc = this.locations[location.x - 1][location.y + 1]
         if (canMoveTo(nextLoc)) {
           possibleLocations.push({
@@ -592,7 +625,7 @@ class Game extends StatefulObject {
         }
       }
     }
-    if (exceptDirection !== DIRECTIONS.UP) {
+    if (exceptDirection.key !== DIRECTIONS.UP.key) {
       const nextLoc = this.locations[location.x][location.y - 1]
       if (canMoveTo(nextLoc)) {
         possibleLocations.push({
@@ -601,7 +634,7 @@ class Game extends StatefulObject {
         })
       }
     }
-    if (exceptDirection !== DIRECTIONS.DOWN) {
+    if (exceptDirection.key !== DIRECTIONS.DOWN.key) {
       const nextLoc = this.locations[location.x][location.y + 1]
       if (canMoveTo(nextLoc)) {
         possibleLocations.push({
@@ -610,7 +643,7 @@ class Game extends StatefulObject {
         })
       }
     }
-    if (exceptDirection !== DIRECTIONS.LEFT) {
+    if (exceptDirection.key !== DIRECTIONS.LEFT.key) {
       const nextLoc = this.locations[location.x - 1][location.y]
       if (canMoveTo(nextLoc)) {
         possibleLocations.push({
@@ -619,7 +652,7 @@ class Game extends StatefulObject {
         })
       }
     }
-    if (exceptDirection !== DIRECTIONS.RIGHT) {
+    if (exceptDirection.key !== DIRECTIONS.RIGHT.key) {
       const nextLoc = this.locations[location.x + 1][location.y]
       if (canMoveTo(nextLoc)) {
         possibleLocations.push({
@@ -628,28 +661,43 @@ class Game extends StatefulObject {
         })
       }
     }
-    let destination = possibleLocations.find(loc => loc.moveDir === prefDir)
+    console.log('[RUN] possible locations', { possibleLocations, prefDir })
+    let destination = possibleLocations.find(loc => loc.moveDir.key === prefDir.key)
     if (!destination && possibleLocations.length === 1 && (location.isHallway || location.isDoor)) {
       destination = possibleLocations[0]
     }
     if (!destination) {
+      console.log('[RUN] stopping: no destination')
+      this.isRunning = false
+      this.runningDirection = null
       return
     }
     const currentVisibleItems = this.player.getCurrentVisibleItems()
+    const messageCountBefore = this.messages.length
     const movedOntoItem = this.movePlayer(location, destination.location)
     if (movedOntoItem) {
+      console.log('[RUN] stopping: picked up item')
+      this.isRunning = false
+      this.runningDirection = null
       return
     }
     const newVisibility = !this.player.currentVisibilityMatches(currentVisibleItems)
     if (newVisibility) {
+      console.log('[RUN] stopping: visibility changed')
+      this.isRunning = false
+      this.runningDirection = null
       return
     }
-    if (this.messages.length > 0) {
+    // Check if new messages were added during this move (not old messages)
+    if (this.messages.length > messageCountBefore) {
+      console.log('[RUN] stopping: new message')
+      this.isRunning = false
+      this.runningDirection = null
       return
     }
-    nextTick(() => {
-      this.runExcept(destination.moveDir.opp)
-    })
+    // In real-time mode, continue running
+    console.log('[RUN] continue running', { nextDirection: destination.moveDir.opp })
+    this.runningDirection = destination.moveDir.opp
   }
   goDownStairs() {
     const location = this.player.location
@@ -659,47 +707,47 @@ class Game extends StatefulObject {
   }
   moveUp() {
     const location = this.player.location
-    if (location.y === 0) return
-    this.movePlayer(location, this.locations[location.x][location.y-1])
+    if (location.y === 0) return false
+    return this.movePlayer(location, this.locations[location.x][location.y-1])
   }
   moveDown() {
     const location = this.player.location
-    if (location.y === this.height - 1) return
-    this.movePlayer(location, this.locations[location.x][location.y+1])
+    if (location.y === this.height - 1) return false
+    return this.movePlayer(location, this.locations[location.x][location.y+1])
   }
   moveLeft() {
     const location = this.player.location
-    if (location.x === 0) return
-    this.movePlayer(location, this.locations[location.x-1][location.y])
+    if (location.x === 0) return false
+    return this.movePlayer(location, this.locations[location.x-1][location.y])
   }
   moveRight() {
     const location = this.player.location
-    if (location.x === this.width - 1) return
-    this.movePlayer(location, this.locations[location.x+1][location.y])
+    if (location.x === this.width - 1) return false
+    return this.movePlayer(location, this.locations[location.x+1][location.y])
   }
   moveUpLeft() {
     const location = this.player.location
-    if (location.x === 0) return
-    if (location.y === 0) return
-    this.movePlayer(location, this.locations[location.x - 1][location.y - 1])
+    if (location.x === 0) return false
+    if (location.y === 0) return false
+    return this.movePlayer(location, this.locations[location.x - 1][location.y - 1])
   }
   moveDownLeft() {
     const location = this.player.location
-    if (location.x === 0) return
-    if (location.y === this.height - 1) return
-    this.movePlayer(location, this.locations[location.x-1][location.y+1])
+    if (location.x === 0) return false
+    if (location.y === this.height - 1) return false
+    return this.movePlayer(location, this.locations[location.x-1][location.y+1])
   }
   moveUpRight() {
     const location = this.player.location
-    if (location.x === this.width - 1) return
-    if (location.y === 0) return
-    this.movePlayer(location, this.locations[location.x+1][location.y-1])
+    if (location.x === this.width - 1) return false
+    if (location.y === 0) return false
+    return this.movePlayer(location, this.locations[location.x+1][location.y-1])
   }
   moveDownRight() {
     const location = this.player.location
-    if (location.x === this.width - 1) return
-    if (location.y === this.height - 1) return
-    this.movePlayer(location, this.locations[location.x+1][location.y+1])
+    if (location.x === this.width - 1) return false
+    if (location.y === this.height - 1) return false
+    return this.movePlayer(location, this.locations[location.x+1][location.y+1])
   }
   removeMonster(monster) {
     const index = this.characters.findIndex(m => {
@@ -723,7 +771,7 @@ class Game extends StatefulObject {
   movePlayer(from, to) {
     to = this.player.getMoveToLocation(to)
     if (!this.canCharacterMoveTo(from, to)) {
-      return
+      return false
     }
     if (from !== to && to.character) {
       const damage = this.player.getDamageRoll()
@@ -734,9 +782,9 @@ class Game extends StatefulObject {
         this.player.experience += to.character.monsterType.exp
       }
       this.step()
-      return
+      return true
     }
-    if (!canMoveTo(to)) return
+    if (!canMoveTo(to)) return false
     let x = from.x
     let y = from.y
     for (let i = Math.max(x - 1, 0); i < Math.min(x + 2, this.width); i++) {
@@ -802,6 +850,130 @@ class Game extends StatefulObject {
     })
     this.wandererCount++
     this.player.wakeAdjacentEnemies()
+  }
+  
+  // Real-time game loop methods
+  startGameLoop() {
+    if (this.gameRunning) {
+      return
+    }
+    this.gameRunning = true
+    this.lastUpdateTime = performance.now()
+    this.gameLoopId = setInterval(() => {
+      this.updateGameLoop()
+    }, this.updateInterval / this.gameSpeed)
+  }
+  
+  stopGameLoop() {
+    this.gameRunning = false
+    if (this.gameLoopId) {
+      clearInterval(this.gameLoopId)
+      this.gameLoopId = null
+    }
+  }
+  
+  setGameSpeed(speed) {
+    this.gameSpeed = Math.max(0.25, Math.min(speed, 4))
+    if (this.gameRunning) {
+      this.stopGameLoop()
+      this.startGameLoop()
+    }
+  }
+  
+  togglePause() {
+    if (this.gamePaused) {
+      this.resume()
+    } else {
+      this.pause()
+    }
+  }
+  
+  pause() {
+    if (!this.gameRunning || this.gamePaused) {
+      return
+    }
+    this.gamePaused = true
+    this.isRunning = false
+    this.runningDirection = null
+    this.addMessage('Game paused - Press P to resume')
+  }
+  
+  resume() {
+    if (!this.gameRunning || !this.gamePaused) {
+      return
+    }
+    this.gamePaused = false
+    this.clearCurrentMessage() // Remove pause message
+  }
+  
+  queueInput(action) {
+    this.inputQueue.push(action)
+  }
+  clearInputQueue() {
+    this.inputQueue.length = 0
+    this.isRunning = false
+    this.runningDirection = null
+  }
+  
+  updateGameLoop() {
+    if (this.player.dead) {
+      this.stopGameLoop()
+      return
+    }
+    
+    // Skip game updates if paused
+    if (this.gamePaused) {
+      return
+    }
+    
+    // Process queued inputs - keep processing if moves fail (e.g., hitting a wall)
+    while (this.inputQueue.length > 0) {
+      const action = this.inputQueue.shift()
+      const actionSucceeded = this.executePlayerAction(action)
+      // If action succeeded or it's not a movement action, stop processing
+      if (actionSucceeded || !['up', 'down', 'left', 'right', 'upLeft', 'upRight', 'downLeft', 'downRight'].includes(action)) {
+        break
+      }
+    }
+    
+    // Handle continuous running
+    if (this.isRunning && this.runningDirection) {
+      this.runExcept(this.runningDirection)
+    }
+    
+    // Run game step
+    this.step()
+  }
+  
+  executePlayerAction(action) {
+    // Movement actions
+    if (action === 'up') {
+      return this.moveUp()
+    } else if (action === 'down') {
+      return this.moveDown()
+    } else if (action === 'left') {
+      return this.moveLeft()
+    } else if (action === 'right') {
+      return this.moveRight()
+    } else if (action === 'upLeft') {
+      return this.moveUpLeft()
+    } else if (action === 'upRight') {
+      return this.moveUpRight()
+    } else if (action === 'downLeft') {
+      return this.moveDownLeft()
+    } else if (action === 'downRight') {
+      return this.moveDownRight()
+    } else if (action === 'rest') {
+      this.rest()
+      return true
+    } else if (action === 'goDownStairs') {
+      this.goDownStairs()
+      return true
+    } else if (action === 'dropItem') {
+      this.dropItem(0)
+      return true
+    }
+    return false
   }
 }
 export default Game
