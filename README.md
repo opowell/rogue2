@@ -8,7 +8,7 @@ This is a "no-build-step" browser re-make of Rogue: Dungeons of Doom.
 ### Playing somewhere else
 1. Download source code.
 2. Serve via a web server.
-- JAS
+- [JAS](https://github.com/opowell/jas)
 - node/express
 
 ### Technical details
