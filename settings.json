@@ -1,0 +1,3 @@
+{
+  "sharedApps": ["vue-global", "vue3-sfc-loader", "web437-ibm-vga-8x14", "web437-ibm-vga-9x14", "web437-ibm-vga-9x16", "webplus-ibm-vga-8x14", "webplus-ibm-vga-9x14", "webplus-ibm-vga-9x16"]
+}
